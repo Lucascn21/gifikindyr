@@ -39,7 +39,12 @@ void main() {
         containsAllInOrder(['--ffmpeg-location', r'C:\WinGet\Links']),
       );
       expect(args.last, url);
-      expect(args, contains('--force-keyframes-at-cuts'));
+      expect(args[args.length - 2], '--');
+      expect(
+        args,
+        contains('bv*[height<=1080][fps<=30]/bv*[height<=1080]/bv*/b'),
+      );
+      expect(args, isNot(contains('--force-keyframes-at-cuts')));
     });
 
     test('parses download progress percentages', () {

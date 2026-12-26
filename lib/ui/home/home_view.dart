@@ -152,7 +152,10 @@ class _HomeViewState extends State<HomeView> {
         return CallbackShortcuts(
           bindings: {
             const SingleActivator(LogicalKeyboardKey.enter, control: true): () {
-              if (canExport && vm.isSourceLoaded && !vm.isBusy) {
+              if (canExport &&
+                  vm.isSourceLoaded &&
+                  vm.isTrimValid &&
+                  !vm.isBusy) {
                 unawaited(_confirmAndExport(vm));
               }
             },
@@ -188,6 +191,7 @@ class _HomeViewState extends State<HomeView> {
                             sourceThumbnailUrl: vm.sourceThumbnailUrl,
                             localPreviewFramePath: vm.localPreviewFramePath,
                             isDraftOutdated: vm.isDraftOutdated,
+                            isExportOutdated: vm.isExportOutdated,
                             isDraftJob: vm.isDraftJob,
                             onRefreshDraft: canExport && !vm.isBusy
                                 ? () => vm.start(isDraft: true)

@@ -95,6 +95,13 @@ class GifJobRepository {
 
             final stem = 'clip_${DateTime.now().millisecondsSinceEpoch}';
             final template = p.join(tempDir, '$stem.%(ext)s');
+            final targetMaxHeight = isDraft
+                ? 480
+                : request.effectiveWidth <= 506
+                ? 480
+                : request.effectiveWidth <= 720
+                ? 720
+                : 1080;
             final args = _ytDlpService.buildDownloadArgs(
               source: YoutubeClipSource(url),
               start: request.start,
@@ -102,8 +109,9 @@ class GifJobRepository {
               outputTemplate: template,
               ffmpegLocation: p.dirname(ffmpegExe),
               browserCookies: request.browserCookies,
-              maxHeight: isDraft ? 480 : 1080,
-              forceKeyframesAtCuts: !isDraft,
+              maxHeight: targetMaxHeight,
+              maxFps: 30,
+              forceKeyframesAtCuts: false,
             );
 
             if (_cancelRequested) {
@@ -124,7 +132,9 @@ class GifJobRepository {
             _activeProcess = proc;
             await for (final line in proc.outputLines) {
               onLog?.call(line);
-              final pct = _ytDlpService.parseProgress(line);
+              final pct =
+                  _ytDlpService.parseProgress(line) ??
+                  _ffmpegService.parseProgress(line, request.duration);
               if (pct != null) {
                 yield PipelineDownloading(progress: pct, message: line);
               }
@@ -173,16 +183,13 @@ class GifJobRepository {
         );
         const draftWidth = 320;
         const draftFps = 8;
-        final draftEnd = request.duration > const Duration(seconds: 5)
-            ? (trimStart ?? Duration.zero) + const Duration(seconds: 5)
-            : trimEnd;
         final draftArgs = _ffmpegService.buildDraftGifArgs(
           inputPath: inputForFfmpeg,
           outputPath: draftPath,
           width: draftWidth,
           fps: draftFps,
           start: trimStart,
-          end: draftEnd,
+          end: trimEnd,
         );
         yield const PipelineEncoding(
           progress: null,
@@ -294,6 +301,8 @@ class GifJobRepository {
         exceedsSteamLimit: sizeBytes > SteamPreset.maxSteamBytes,
         steamPatchApplied: patched,
         sizeTarget: request.sizeTarget,
+        start: request.start,
+        end: request.end,
       );
     } catch (e) {
       if (_cancelRequested) {

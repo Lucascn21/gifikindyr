@@ -175,7 +175,7 @@ void main() {
       expect(vm.pipelineState.value, isA<PipelineCancelled>());
     });
 
-    test('marks draft preview outdated when trim range changes', () {
+    test('marks draft preview outdated when start or end changes', () {
       final vm = HomeViewModel(
         gifJobRepository: _FakeGifJobRepository(),
         tempDirProvider: () async => '/tmp',
@@ -183,19 +183,66 @@ void main() {
       addTearDown(vm.dispose);
 
       vm.setStartText('01:00');
-      vm.setEndText('01:05');
+      vm.setEndText('01:15');
       vm.pipelineState.value = const PipelineDraftReady(
         draftPath: '/tmp/draft.gif',
         width: 320,
         fps: 8,
         start: Duration(minutes: 1),
-        end: Duration(minutes: 1, seconds: 5),
+        end: Duration(minutes: 1, seconds: 15),
       );
       expect(vm.isDraftOutdated, isFalse);
 
-      vm.setEndText('01:06');
+      // Any change to end (even beyond 15s) invalidates the preview.
+      vm.setEndText('01:20');
+      expect(vm.isDraftOutdated, isTrue);
+
+      vm.setEndText('01:15');
+      expect(vm.isDraftOutdated, isFalse);
+
+      // Moving start invalidates the preview.
+      vm.setStartText('01:01');
       expect(vm.isDraftOutdated, isTrue);
     });
+
+    test(
+      'validates trim range against sourceDuration and enforces 1s gap',
+      () async {
+        final runner = _NoopRunner();
+        final tools = ToolRepository(
+          locator: ToolLocatorService(processRunner: runner),
+          processRunner: runner,
+          ytDlpService: const YtDlpService(),
+        );
+        final vm = HomeViewModel(
+          gifJobRepository: _FakeGifJobRepository(),
+          probeService: _FakeProbeService(
+            processRunner: runner,
+            toolRepository: tools,
+          ),
+          tempDirProvider: () async => '/tmp',
+        );
+        addTearDown(vm.dispose);
+
+        vm.setUrl('https://www.youtube.com/watch?v=7RWbq-lbBlk');
+        await vm.probeSourceDuration(); // 120s duration
+
+        vm.setStartText('01:00');
+        vm.setEndText('00:50');
+        expect(vm.isTrimValid, isFalse);
+        expect(vm.canPreview, isFalse);
+
+        vm.setStartText('01:00');
+        vm.setEndText('05:00');
+        expect(vm.isTrimValid, isFalse);
+        expect(vm.canPreview, isFalse);
+
+        vm.setTrimRangeSeconds(15, 15);
+        expect(vm.startText, '00:15');
+        expect(vm.endText, '00:16');
+        expect(vm.isTrimValid, isTrue);
+      },
+    );
 
     test('disables Preview when trim matches existing preview', () async {
       final runner = _NoopRunner();

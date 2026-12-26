@@ -224,9 +224,27 @@ class HomeViewModel extends ChangeNotifier {
   bool get canLoad =>
       hasSourceInput && !isBusy && !_isProbing && !isSourceLoaded;
 
-  /// True when the active source is loaded and no preview matches the current trim range.
+  static const Duration maxDraftPreviewDuration = Duration(seconds: 15);
+
+  /// Returns the effective end timestamp rendered for a fast draft preview.
+  Duration effectiveDraftEnd(Duration start, Duration end) {
+    final maxEnd = start + maxDraftPreviewDuration;
+    return end > maxEnd ? maxEnd : end;
+  }
+
+  /// True when start/end parse cleanly, `end > start`, and `end <= sourceDuration`.
+  bool get isTrimValid {
+    final s = parseClipTimestamp(_startText);
+    final e = parseClipTimestamp(_endText);
+    if (s == null || e == null || e <= s) return false;
+    final dur = _sourceDuration;
+    if (dur != null && e > dur) return false;
+    return true;
+  }
+
+  /// True when the active source is loaded, trim is valid, and no preview matches it.
   bool get canPreview {
-    if (!isSourceLoaded || isBusy) return false;
+    if (!isSourceLoaded || !isTrimValid || isBusy) return false;
     if (pipelineState.value is! PipelineDraftReady) return true;
     return isDraftOutdated;
   }
@@ -258,6 +276,27 @@ class HomeViewModel extends ChangeNotifier {
     if (s is! PipelineDraftReady) return false;
     final currentStart = parseClipTimestamp(_startText);
     final currentEnd = parseClipTimestamp(_endText);
+    if (currentStart == null ||
+        currentEnd == null ||
+        currentEnd <= currentStart) {
+      return false;
+    }
+    return currentStart != s.start || currentEnd != s.end;
+  }
+
+  /// True when the last exported GIF no longer matches the active trim range.
+  bool get isExportOutdated {
+    final s = pipelineState.value;
+    if (s is! PipelineCompleted || s.start == null || s.end == null) {
+      return false;
+    }
+    final currentStart = parseClipTimestamp(_startText);
+    final currentEnd = parseClipTimestamp(_endText);
+    if (currentStart == null ||
+        currentEnd == null ||
+        currentEnd <= currentStart) {
+      return false;
+    }
     return currentStart != s.start || currentEnd != s.end;
   }
 
@@ -370,12 +409,20 @@ class HomeViewModel extends ChangeNotifier {
   }
 
   void setTrimRangeSeconds(double startSec, double endSec) {
-    final s = Duration(seconds: startSec.round());
-    final e = Duration(seconds: endSec.round());
-    if (e <= s) return;
-    _startText = formatClipTimestamp(s);
-    _endText = formatClipTimestamp(e);
-    notifyListeners();
+    final maxSec = _sourceDuration?.inSeconds ?? 863999;
+    var sSec = startSec.round().clamp(0, maxSec > 0 ? maxSec - 1 : 0);
+    var eSec = endSec.round().clamp(1, maxSec > 0 ? maxSec : 1);
+    if (eSec <= sSec) {
+      if (sSec + 1 <= maxSec) {
+        eSec = sSec + 1;
+      } else {
+        sSec = (eSec - 1).clamp(0, maxSec);
+      }
+    }
+    if (eSec <= sSec) return;
+    _startText = formatClipTimestamp(Duration(seconds: sSec));
+    _endText = formatClipTimestamp(Duration(seconds: eSec));
+    _safeNotify();
   }
 
   /// Extracts a fresh static preview frame when scrubbing a local video.

@@ -25,6 +25,7 @@ class GifPreviewStage extends StatelessWidget {
     this.sourceThumbnailUrl,
     this.localPreviewFramePath,
     this.isDraftOutdated = false,
+    this.isExportOutdated = false,
     this.isDraftJob = false,
     this.onRefreshDraft,
     this.onOpenFolder,
@@ -42,6 +43,7 @@ class GifPreviewStage extends StatelessWidget {
   final String? sourceThumbnailUrl;
   final String? localPreviewFramePath;
   final bool isDraftOutdated;
+  final bool isExportOutdated;
   final bool isDraftJob;
   final VoidCallback? onRefreshDraft;
   final ValueChanged<StagePreviewMode> onTogglePreviewMode;
@@ -100,19 +102,62 @@ class GifPreviewStage extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             child: Center(
               child: switch (state) {
-                PipelineCompleted(:final outputPath) => RepaintBoundary(
-                  child: Image.file(
-                    File(outputPath),
-                    key: ValueKey(
-                      '${outputPath}_${File(outputPath).existsSync() ? File(outputPath).statSync().modified.millisecondsSinceEpoch : 0}',
-                    ),
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, _, _) => const Text(
-                      'Could not load GIF preview.',
-                      style: TextStyle(color: AppTokens.textMuted),
-                    ),
+                PipelineCompleted(
+                  :final outputPath,
+                  :final start,
+                  :final end,
+                ) =>
+                  Stack(
+                    alignment: Alignment.topLeft,
+                    children: [
+                      Center(
+                        child: RepaintBoundary(
+                          child: Opacity(
+                            opacity: isExportOutdated ? 0.62 : 1.0,
+                            child: Image.file(
+                              File(outputPath),
+                              key: ValueKey(
+                                '${outputPath}_${File(outputPath).existsSync() ? File(outputPath).statSync().modified.millisecondsSinceEpoch : 0}',
+                              ),
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, _, _) => const Text(
+                                'Could not load GIF preview.',
+                                style: TextStyle(color: AppTokens.textMuted),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (isExportOutdated && start != null && end != null)
+                        Positioned(
+                          top: 8,
+                          left: 8,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppTokens.bgStage.withValues(alpha: 0.85),
+                              borderRadius: BorderRadius.circular(
+                                AppTokens.radiusSm,
+                              ),
+                              border: Border.all(
+                                color: AppTokens.warn.withValues(alpha: 0.7),
+                              ),
+                            ),
+                            child: Text(
+                              'Outdated · exported ${formatClipTimestamp(start)} → ${formatClipTimestamp(end)}',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: AppTokens.warn,
+                                fontFeatures: AppTokens.tabular,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                ),
                 PipelineDraftReady(
                   :final draftPath,
                   :final width,

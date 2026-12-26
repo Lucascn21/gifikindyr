@@ -50,6 +50,8 @@ final class PipelineCompleted extends PipelineEvent {
     required this.exceedsSteamLimit,
     required this.steamPatchApplied,
     this.sizeTarget = SizeTarget.steam5Mb,
+    this.start,
+    this.end,
   });
 
   final String outputPath;
@@ -57,6 +59,8 @@ final class PipelineCompleted extends PipelineEvent {
   final bool exceedsSteamLimit;
   final bool steamPatchApplied;
   final SizeTarget sizeTarget;
+  final Duration? start;
+  final Duration? end;
 
   bool get exceedsTarget {
     final max = sizeTarget.maxBytes;

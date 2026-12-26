@@ -30,12 +30,16 @@ class UnifiedTransportDock extends StatefulWidget {
 class _UnifiedTransportDockState extends State<UnifiedTransportDock> {
   late final TextEditingController _startController;
   late final TextEditingController _endController;
+  late final FocusNode _startFocus;
+  late final FocusNode _endFocus;
 
   @override
   void initState() {
     super.initState();
     _startController = TextEditingController(text: widget.viewModel.startText);
     _endController = TextEditingController(text: widget.viewModel.endText);
+    _startFocus = FocusNode();
+    _endFocus = FocusNode();
   }
 
   @override
@@ -46,13 +50,13 @@ class _UnifiedTransportDockState extends State<UnifiedTransportDock> {
 
   void _syncControllers() {
     final vm = widget.viewModel;
-    if (_startController.text != vm.startText) {
+    if (!_startFocus.hasFocus && _startController.text != vm.startText) {
       _startController.value = TextEditingValue(
         text: vm.startText,
         selection: TextSelection.collapsed(offset: vm.startText.length),
       );
     }
-    if (_endController.text != vm.endText) {
+    if (!_endFocus.hasFocus && _endController.text != vm.endText) {
       _endController.value = TextEditingValue(
         text: vm.endText,
         selection: TextSelection.collapsed(offset: vm.endText.length),
@@ -64,6 +68,8 @@ class _UnifiedTransportDockState extends State<UnifiedTransportDock> {
   void dispose() {
     _startController.dispose();
     _endController.dispose();
+    _startFocus.dispose();
+    _endFocus.dispose();
     super.dispose();
   }
 
@@ -72,10 +78,19 @@ class _UnifiedTransportDockState extends State<UnifiedTransportDock> {
     final vm = widget.viewModel;
     final state = vm.pipelineState.value;
     final dur = vm.clipDuration;
+    final exceedsSource =
+        vm.sourceDuration != null &&
+        parseClipTimestamp(vm.endText) != null &&
+        parseClipTimestamp(vm.endText)! > vm.sourceDuration!;
     final durLabel = dur == null
         ? 'Invalid range'
+        : exceedsSource
+        ? 'Exceeds ${formatClipTimestamp(vm.sourceDuration!)}'
         : '${(dur.inMilliseconds / 1000).toStringAsFixed(1)} s';
-    final frames = vm.estimatedFrames;
+    final isLongClip =
+        vm.isTrimValid && dur != null && dur > const Duration(seconds: 15);
+    final longHint = isLongClip ? ' · ≤15 s rec.' : '';
+    final frames = vm.isTrimValid ? vm.estimatedFrames : null;
     final framesLabel = frames == null ? '' : ' · ~$frames frames';
     final hasDuration =
         vm.sourceDuration != null && vm.sourceDuration!.inSeconds > 1;
@@ -119,12 +134,14 @@ class _UnifiedTransportDockState extends State<UnifiedTransportDock> {
                 ),
                 const SizedBox(width: 8),
                 SizedBox(
-                  width: 72,
+                  width: 64,
                   child: Semantics(
                     label: 'Trim start time',
                     child: TextField(
                       controller: _startController,
+                      focusNode: _startFocus,
                       onChanged: vm.setStartText,
+                      onSubmitted: (_) => vm.refreshLocalFrameIfApplicable(),
                       enabled: !vm.isBusy,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
@@ -142,19 +159,21 @@ class _UnifiedTransportDockState extends State<UnifiedTransportDock> {
                   ),
                 ),
                 const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 8),
+                  padding: EdgeInsets.symmetric(horizontal: 6),
                   child: Text(
                     'to',
                     style: TextStyle(fontSize: 12, color: AppTokens.textMuted),
                   ),
                 ),
                 SizedBox(
-                  width: 72,
+                  width: 64,
                   child: Semantics(
                     label: 'Trim end time',
                     child: TextField(
                       controller: _endController,
+                      focusNode: _endFocus,
                       onChanged: vm.setEndText,
+                      onSubmitted: (_) => vm.refreshLocalFrameIfApplicable(),
                       enabled: !vm.isBusy,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
@@ -171,7 +190,7 @@ class _UnifiedTransportDockState extends State<UnifiedTransportDock> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 8),
                 if (hasDuration) ...[
                   const Text(
                     '00:00',
@@ -217,15 +236,24 @@ class _UnifiedTransportDockState extends State<UnifiedTransportDock> {
                       fontFeatures: AppTokens.tabular,
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 8),
                 ] else
                   const Spacer(),
-                Text(
-                  '$durLabel$framesLabel',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: dur == null ? AppTokens.danger : AppTokens.textMuted,
-                    fontFeatures: AppTokens.tabular,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 165),
+                  child: Text(
+                    '$durLabel$framesLabel$longHint',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: !vm.isTrimValid
+                          ? AppTokens.danger
+                          : isLongClip
+                          ? AppTokens.warn
+                          : AppTokens.textMuted,
+                      fontFeatures: AppTokens.tabular,
+                    ),
                   ),
                 ),
               ],
@@ -296,8 +324,12 @@ class _UnifiedTransportDockState extends State<UnifiedTransportDock> {
                   ],
                 ] else ...[
                   Tooltip(
-                    message: vm.canPreview
-                        ? 'Fast low-res animated preview'
+                    message: !vm.isTrimValid
+                        ? 'Enter a valid trim range within the video duration'
+                        : vm.canPreview
+                        ? isLongClip
+                              ? 'Fast low-res preview (<= 15 s recommended)'
+                              : 'Fast low-res animated preview'
                         : 'Preview matches current trim range',
                     child: OutlinedButton(
                       onPressed: (widget.canExport && vm.canPreview)
@@ -308,7 +340,9 @@ class _UnifiedTransportDockState extends State<UnifiedTransportDock> {
                   ),
                   const SizedBox(width: 8),
                   FilledButton(
-                    onPressed: widget.canExport ? widget.onExport : null,
+                    onPressed: (widget.canExport && vm.isTrimValid)
+                        ? widget.onExport
+                        : null,
                     child: const Text('Export GIF'),
                   ),
                 ],

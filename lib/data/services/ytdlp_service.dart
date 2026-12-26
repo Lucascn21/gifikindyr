@@ -25,7 +25,8 @@ final class YtDlpService {
     String? ffmpegLocation,
     String? browserCookies,
     int maxHeight = 1080,
-    bool forceKeyframesAtCuts = true,
+    int maxFps = 30,
+    bool forceKeyframesAtCuts = false,
   }) {
     final trimmedUrl = source.url.trim();
     final uri = Uri.tryParse(trimmedUrl);
@@ -50,7 +51,7 @@ final class YtDlpService {
       '--download-sections',
       '*$startTs-$endTs',
       '-f',
-      'bv*[height<=$maxHeight]/bv*/b',
+      'bv*[height<=$maxHeight][fps<=$maxFps]/bv*[height<=$maxHeight]/bv*/b',
       if (forceKeyframesAtCuts) '--force-keyframes-at-cuts',
       '-o',
       outputTemplate,
