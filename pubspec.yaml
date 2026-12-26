@@ -1,0 +1,25 @@
+name: gifikindyr
+description: "Cross-platform Flutter Desktop app to clip YouTube or local videos into optimized GIFs using yt-dlp and ffmpeg."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.12.1
+
+dependencies:
+  flutter:
+    sdk: flutter
+  file_picker: ^13.6.3
+  path_provider: ^2.1.6
+  path: ^1.9.1
+  crypto: ^3.0.8
+  window_manager: ^0.5.1
+  url_launcher: ^6.3.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
