@@ -9,6 +9,19 @@
 
 ---
 
+## Screenshots
+
+### Studio (Loaded with trim controls)
+![Gifikindyr Studio loaded](docs/screenshots/studio_loaded.png)
+
+### Studio (Idle state)
+![Gifikindyr Studio idle](docs/screenshots/studio_idle.png)
+
+### Dependencies
+![Gifikindyr Dependencies](docs/screenshots/dependencies.png)
+
+---
+
 ## Features
 
 - **YouTube & local video sources** with independent per-tab state (switching tabs preserves your loaded video and trim range).
