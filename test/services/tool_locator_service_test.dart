@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gifikindyr/data/services/process_runner_service.dart';
 import 'package:gifikindyr/data/services/tool_locator_service.dart';
 import 'package:gifikindyr/domain/models/tool_status.dart';
+import 'package:path/path.dart' as p;
 
 final class _FakeProcessRunner implements ProcessRunner {
   _FakeProcessRunner(this._responses);
@@ -121,7 +122,8 @@ void main() {
     test(
       'uses managed binary directory when absent from PATH and OS fallback',
       () async {
-        final managedExe = r'C:\AppSupport\bin\yt-dlp.exe';
+        const managedDir = r'C:\AppSupport\bin';
+        final managedExe = p.join(managedDir, 'yt-dlp.exe');
         final locator = ToolLocatorService(
           processRunner: _FakeProcessRunner({
             '$managedExe --version': const ProcessResultData(
@@ -138,7 +140,7 @@ void main() {
 
         final status = await locator.locate(
           ExternalTool.ytDlp,
-          managedBinDir: r'C:\AppSupport\bin',
+          managedBinDir: managedDir,
         );
         expect(status.isFound, isTrue);
         expect(status.source, ToolResolutionSource.managed);
