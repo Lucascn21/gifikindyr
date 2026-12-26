@@ -67,8 +67,14 @@ void main() {
     });
 
     test('falls back to OS directory when not in PATH', () async {
-      final wingetExe =
-          r'C:\Users\Test\AppData\Local\Microsoft\WinGet\Links\ffmpeg.exe';
+      const localAppData = r'C:\Users\Test\AppData\Local';
+      final wingetExe = p.join(
+        localAppData,
+        'Microsoft',
+        'WinGet',
+        'Links',
+        'ffmpeg.exe',
+      );
       final runner = _FakeProcessRunner({
         '$wingetExe -version': const ProcessResultData(
           exitCode: 0,
@@ -81,9 +87,7 @@ void main() {
         processRunner: runner,
         isWindowsOverride: true,
         isMacOSOverride: false,
-        environmentOverride: const {
-          'LOCALAPPDATA': r'C:\Users\Test\AppData\Local',
-        },
+        environmentOverride: const {'LOCALAPPDATA': localAppData},
         fileExistsOverride: (path) async => path == wingetExe,
       );
 
